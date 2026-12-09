@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { TiendaCtx } from './contexto'
-import { api, mensajeError, mensajeErrorInicioSesion } from './services/api'
+import { api, mensajeError, mensajeErrorInicioSesion, mensajeErrorRegistro } from './services/api'
 import { useAuth } from './contextoAuth'
 import {
   PRODUCTOS_INICIALES,
-  USUARIOS_INICIALES,
   esProductoDeFerreteria,
   guardar,
   leer,
@@ -29,9 +28,7 @@ const productosIniciales = () => {
 
 export function TiendaProvider({ children }) {
   const [productos, setProductos] = useState(productosIniciales)
-  const [usuarios, setUsuarios] = useState(() => leer('usuarios', USUARIOS_INICIALES))
   const [carrito, setCarrito] = useState(() => leer('carrito', []))
-  const [sesionLocal, setSesionLocal] = useState(() => leer('usuarioActual', null))
   const auth = useAuth()
 
   const sesion = auth?.usuario
@@ -42,15 +39,10 @@ export function TiendaProvider({ children }) {
         rol: auth.esAdmin ? 'Administrador' : 'Cliente',
         authorities: auth.usuario.authorities,
       }
-    : sesionLocal
+    : null
 
   useEffect(() => guardar('productos', productos), [productos])
-  useEffect(() => guardar('usuarios', usuarios), [usuarios])
   useEffect(() => guardar('carrito', carrito), [carrito])
-  useEffect(() => {
-    if (sesionLocal) guardar('usuarioActual', sesionLocal)
-    else localStorage.removeItem('usuarioActual')
-  }, [sesionLocal])
 
   useEffect(() => {
     let activo = true
@@ -74,7 +66,7 @@ export function TiendaProvider({ children }) {
     const p = productos.find((x) => x.id === id)
     const cantidadActual = carrito.find((x) => x.id === id)?.cantidad || 0
     if (!p || cantidadActual >= p.stock) {
-      alert('No hay más stock disponible de este producto')
+      alert('No hay mÃƒÆ’Ã‚Â¡s stock disponible de este producto')
       return false
     }
     setCarrito((c) => {
@@ -92,7 +84,7 @@ export function TiendaProvider({ children }) {
     const linea = carrito.find((x) => x.id === id)
     if (!linea) return
     if (delta > 0 && p && linea.cantidad + delta > p.stock) {
-      alert('No hay más stock disponible de este producto')
+      alert('No hay mÃƒÆ’Ã‚Â¡s stock disponible de este producto')
       return
     }
     setCarrito((c) =>
@@ -100,24 +92,43 @@ export function TiendaProvider({ children }) {
     )
   }
 
-  const finalizarCompra = () => {
-    if (!carrito.length) return { ok: false, error: 'El carrito está vacío' }
+  const cargarProductos = async () => {
+    try {
+      const datos = await api.listarProductos()
+      const validos = productosValidos(datos)
+      if (validos.length) setProductos(validos)
+      return { ok: true, productos: validos }
+    } catch (error) {
+      return { ok: false, error: mensajeError(error) }
+    }
+  }
 
-    const descontados = carrito
-      .map((x) => {
-        const p = productos.find((y) => y.id === x.id)
-        return p ? { id: p.id, cantidad: Math.min(x.cantidad, p.stock) } : null
+  const confirmarCompra = async (datosCheckout) => {
+    if (!carrito.length) return { ok: false, error: 'El carrito estÃƒÆ’Ã‚Â¡ vacÃƒÆ’Ã‚Â­o.' }
+
+    const items = carrito.map((item) => ({
+      productoId: item.id,
+      cantidad: item.cantidad,
+    }))
+
+    try {
+      const orden = await api.crearOrden({
+        nombreContacto: datosCheckout.nombreContacto,
+        telefonoContacto: datosCheckout.telefonoContacto,
+        correoContacto: datosCheckout.correoContacto || null,
+        tipoEntrega: datosCheckout.tipoEntrega,
+        direccionEntrega: datosCheckout.direccionEntrega || null,
+        comunaEntrega: datosCheckout.comunaEntrega || null,
+        regionEntrega: datosCheckout.regionEntrega || null,
+        comentarios: datosCheckout.comentarios || null,
+        items,
       })
-      .filter(Boolean)
-
-    setProductos((ps) =>
-      ps.map((p) => {
-        const d = descontados.find((x) => x.id === p.id)
-        return d ? { ...p, stock: Math.max(0, p.stock - d.cantidad) } : p
-      }),
-    )
-    setCarrito([])
-    return { ok: true }
+      setCarrito([])
+      await cargarProductos()
+      return { ok: true, orden }
+    } catch (error) {
+      return { ok: false, error: mensajeError(error) }
+    }
   }
 
   const iniciarSesion = (identificador, password) => {
@@ -130,32 +141,14 @@ export function TiendaProvider({ children }) {
           rol: u.authorities.includes('ROLE_ADMIN') ? 'Administrador' : 'Cliente',
           authorities: u.authorities,
         }
-        setSesionLocal(sesion)
         return { ok: true, usuario: sesion }
       }).catch((error) => ({ ok: false, error: mensajeErrorInicioSesion(error) }))
     }
-
-    const u = USUARIOS_INICIALES.find(
-      (x) =>
-        (x.username === identificador ||
-          x.correo.toLowerCase() === String(identificador).toLowerCase()) &&
-        x.password === password,
-    )
-    if (!u) return { ok: false, error: 'Usuario o contraseña incorrectos.' }
-    const sesion = {
-      id: u.id,
-      nombre: u.nombre,
-      username: u.username,
-      rol: u.authorities.includes('ROLE_ADMIN') ? 'Administrador' : 'Cliente',
-      authorities: u.authorities,
-    }
-    setSesionLocal(sesion)
-    return { ok: true, usuario: sesion }
+    return { ok: false, error: 'No fue posible iniciar sesiÃ³n.' }
   }
 
   const cerrarSesion = () => {
     if (auth) auth.logout()
-    setSesionLocal(null)
   }
 
   const guardarProducto = async (datos, { esEdicion = false } = {}) => {
@@ -179,7 +172,7 @@ export function TiendaProvider({ children }) {
         : await api.crearProducto(cuerpo)
 
       if (!guardado?.id) {
-        return { ok: false, error: 'El servidor no devolvió el producto guardado.' }
+        return { ok: false, error: 'El servidor no devolviÃƒÆ’Ã‚Â³ el producto guardado.' }
       }
 
       const producto = normalizarProducto(guardado)
@@ -204,38 +197,24 @@ export function TiendaProvider({ children }) {
     }
   }
 
-  const guardarUsuario = (u) => {
-    setUsuarios((us) => {
-      const pos = us.findIndex((x) => x.id === u.id)
-      if (pos >= 0) {
-        const copia = [...us]
-        copia[pos] = u
-        return copia
-      }
-      return [...us, u]
-    })
-  }
 
-  const eliminarUsuario = (id) => setUsuarios((us) => us.filter((x) => x.id !== id))
 
   return (
     <TiendaCtx.Provider
       value={{
         productos,
-        usuarios,
         carrito,
         sesion,
         cantidadCarrito,
         agregarAlCarrito,
         quitarDelCarrito,
         cambiarCantidad,
-        finalizarCompra,
+        confirmarCompra,
+        cargarProductos,
         iniciarSesion,
         cerrarSesion,
         guardarProducto,
         eliminarProducto,
-        guardarUsuario,
-        eliminarUsuario,
       }}
     >
       {children}

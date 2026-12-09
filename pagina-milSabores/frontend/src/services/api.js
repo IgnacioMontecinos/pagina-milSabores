@@ -1,4 +1,4 @@
-const BASE_URL = (import.meta.env?.VITE_API_URL || 'http://localhost:8080').replace(/\/$/, '')
+﻿const BASE_URL = (import.meta.env?.VITE_API_URL || 'http://localhost:8080').replace(/\/$/, '')
 
 const leerToken = () => localStorage.getItem('jwt') || sessionStorage.getItem('jwt')
 
@@ -71,6 +71,19 @@ export function mensajeErrorInicioSesion(error) {
     : 'Ocurrió un error inesperado al comunicarse con el servidor.'
 }
 
+export function mensajeErrorRegistro(error) {
+  const status = error?.status
+  if (!status) return 'No fue posible conectar con el servidor.'
+  if (status === 400) {
+    return error.message && !error.message.startsWith('Error ')
+      ? error.message
+      : 'Los datos de registro no son válidos.'
+  }
+  return error.message && !error.message.startsWith('Error ')
+    ? error.message
+    : 'Ocurrió un error inesperado al comunicarse con el servidor.'
+}
+
 export const api = {
   login: (username, password) =>
     peticion('/auth/login', {
@@ -79,7 +92,14 @@ export const api = {
       autenticado: false,
       esLogin: true,
     }),
+  registro: (datos) =>
+    peticion('/auth/registro', {
+      metodo: 'POST',
+      cuerpo: JSON.stringify(datos),
+      autenticado: false,
+    }),
   me: () => peticion('/auth/me'),
+  listarUsuarios: () => peticion('/api/usuarios'),
   listarProductos: () => peticion('/api/productos'),
   obtenerProducto: (id) => peticion(`/api/productos/${id}`),
   crearProducto: (producto) =>
@@ -88,6 +108,14 @@ export const api = {
     peticion(`/api/productos/${id}`, { metodo: 'PUT', cuerpo: JSON.stringify(producto) }),
   eliminarProducto: (id) =>
     peticion(`/api/productos/${id}`, { metodo: 'DELETE' }),
+  crearOrden: (orden) =>
+    peticion('/api/ordenes', { metodo: 'POST', cuerpo: JSON.stringify(orden) }),
+  misOrdenes: () => peticion('/api/ordenes/mias'),
+  obtenerOrden: (id) => peticion(`/api/ordenes/${id}`),
+  listarOrdenesAdmin: (estado) =>
+    peticion(`/api/admin/ordenes${estado ? `?estado=${encodeURIComponent(estado)}` : ''}`),
+  cambiarEstadoOrden: (id, estado) =>
+    peticion(`/api/admin/ordenes/${id}/estado`, { metodo: 'PATCH', cuerpo: JSON.stringify({ estado }) }),
 }
 
 export const tokenApi = { leer: leerToken, guardar: guardarToken, borrar: borrarToken }

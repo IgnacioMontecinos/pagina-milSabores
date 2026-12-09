@@ -3,6 +3,7 @@ import { AuthProvider } from './AuthContext'
 import { TiendaProvider } from './tienda'
 import LayoutPrincipal from './layouts/LayoutPrincipal'
 import RutaProtegida from './components/RutaProtegida'
+import RutaAutenticada from './components/RutaAutenticada'
 import Inicio from './pages/Inicio'
 import Productos from './pages/Productos'
 import DetalleProducto from './pages/DetalleProducto'
@@ -13,7 +14,9 @@ import Contacto from './pages/Contacto'
 import LoginPage from './pages/LoginPage'
 import Registro from './pages/Registro'
 import Carrito from './pages/Carrito'
+import MisOrdenes from './pages/MisOrdenes'
 import AdminPage from './pages/AdminPage'
+import AdminOrdenes from './pages/AdminOrdenes'
 import FormularioProductoAdmin from './pages/FormularioProductoAdmin'
 import DetalleProductoAdmin from './pages/DetalleProductoAdmin'
 import UsuariosAdmin from './pages/UsuariosAdmin'
@@ -38,9 +41,11 @@ function App() {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/registro" element={<Registro />} />
               <Route path="/carrito" element={<Carrito />} />
+              <Route path="/mis-ordenes" element={<RutaAutenticada><MisOrdenes /></RutaAutenticada>} />
 
               <Route path="/admin" element={<RutaProtegida><AdminPage /></RutaProtegida>} />
               <Route path="/admin/productos" element={<RutaProtegida><AdminPage /></RutaProtegida>} />
+              <Route path="/admin/ordenes" element={<RutaProtegida><AdminOrdenes /></RutaProtegida>} />
               <Route path="/admin/producto-form" element={<RutaProtegida><FormularioProductoAdmin /></RutaProtegida>} />
               <Route path="/admin/producto-ver" element={<RutaProtegida><DetalleProductoAdmin /></RutaProtegida>} />
               <Route path="/admin/usuarios" element={<RutaProtegida><UsuariosAdmin /></RutaProtegida>} />

@@ -1,48 +1,64 @@
-import { Link, Navigate } from 'react-router-dom'
+﻿import { useEffect, useState } from 'react'
+import { Navigate } from 'react-router-dom'
 import { useTienda } from '../useTienda'
+import { api, mensajeError } from '../services/api'
 
 function UsuariosAdmin() {
-  const { usuarios, sesion, eliminarUsuario } = useTienda()
+  const { sesion } = useTienda()
+  const [usuarios, setUsuarios] = useState([])
+  const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let activo = true
+    const cargar = async () => {
+      setCargando(true)
+      setError('')
+      try {
+        const datos = await api.listarUsuarios()
+        if (activo) setUsuarios(Array.isArray(datos) ? datos : [])
+      } catch (e) {
+        if (!activo) return
+        if (e?.status === 401 || e?.status === 403) setError(mensajeError(e))
+        else setError(mensajeError(e))
+      } finally {
+        if (activo) setCargando(false)
+      }
+    }
+    cargar()
+    return () => { activo = false }
+  }, [])
 
   if (sesion?.rol !== 'Administrador') return <Navigate to="/admin" replace />
-
-  const eliminar = (id) => {
-    if (id <= 2) return alert('Los usuarios de demostración no se eliminan.')
-    if (confirm('¿Eliminar usuario?')) eliminarUsuario(id)
-  }
 
   return (
     <>
       <h1>Usuarios</h1>
-      <p><Link className="btn" to="/admin/usuario-form">Nuevo usuario</Link></p>
-      <div className="table-responsive">
-        <table>
-          <thead>
-            <tr>
-              <th>RUN</th>
-              <th>Nombre</th>
-              <th>Correo</th>
-              <th>Rol</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {usuarios.map((u) => (
-              <tr key={u.id}>
-                <td>{u.run || '-'}</td>
-                <td>{u.nombre} {u.apellidos}</td>
-                <td>{u.correo}</td>
-                <td>{u.rol}</td>
-                <td className="actions">
-                  <Link className="btn" to={`/admin/usuario-ver?id=${u.id}`}>Ver</Link>
-                  <Link className="btn" to={`/admin/usuario-form?id=${u.id}`}>Editar</Link>
-                  <button onClick={() => eliminar(u.id)}>Eliminar</button>
-                </td>
+      {cargando && <p>Cargando usuarios...</p>}
+      {error && <p className="msg">{error}</p>}
+      {!cargando && !error && usuarios.length === 0 && <p>No hay usuarios registrados.</p>}
+      {!cargando && !error && usuarios.length > 0 && (
+        <div className="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Usuario</th>
+                <th>Nombre</th>
+                <th>Rol</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {usuarios.map((u) => (
+                <tr key={u.username}>
+                  <td>{u.username}</td>
+                  <td>{u.nombre}</td>
+                  <td>{(u.authorities || []).join(', ')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </>
   )
 }

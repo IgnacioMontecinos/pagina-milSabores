@@ -40,11 +40,9 @@ export function AuthProvider({ children }) {
     }
   }, [token])
 
-  const login = useCallback(async (username, password, recordar = true) => {
-    const respuesta = await api.login(username, password)
+  const establecerSesion = useCallback((respuesta, recordar = true) => {
     const nuevoToken = respuesta.token || respuesta.accessToken
-    if (!nuevoToken) throw new Error('El servidor no devolvió un token válido.')
-
+    if (!nuevoToken) throw new Error('El servidor no devolvi�� un token vǭlido.')
     setCargando(true)
     tokenApi.guardar(nuevoToken, recordar)
     setToken(nuevoToken)
@@ -52,6 +50,16 @@ export function AuthProvider({ children }) {
     setUsuario(nuevoUsuario)
     return nuevoUsuario
   }, [])
+
+  const login = useCallback(async (username, password, recordar = true) => {
+    const respuesta = await api.login(username, password)
+    return establecerSesion(respuesta, recordar)
+  }, [establecerSesion])
+
+  const registrar = useCallback(async (datos, recordar = true) => {
+    const respuesta = await api.registro(datos)
+    return establecerSesion(respuesta, recordar)
+  }, [establecerSesion])
 
   const logout = useCallback(() => {
     tokenApi.borrar()
@@ -66,8 +74,8 @@ export function AuthProvider({ children }) {
   )
 
   const valor = useMemo(
-    () => ({ token, usuario, cargando, login, logout, esAdmin, autenticado: Boolean(usuario) }),
-    [token, usuario, cargando, login, logout, esAdmin],
+    () => ({ token, usuario, cargando, login, logout, registrar, esAdmin, autenticado: Boolean(usuario) }),
+    [token, usuario, cargando, login, logout, registrar, esAdmin],
   )
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>

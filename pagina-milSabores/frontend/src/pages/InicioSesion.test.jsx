@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+﻿import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
@@ -7,20 +7,6 @@ import { TiendaProvider } from '../tienda'
 import { AuthProvider } from '../AuthContext'
 
 function renderizarLogin() {
-  return render(
-    <TiendaProvider>
-      <MemoryRouter initialEntries={['/login']}>
-        <Routes>
-          <Route path="/login" element={<InicioSesion />} />
-          <Route path="/admin" element={<h1>Panel de administracion</h1>} />
-          <Route path="/" element={<h1>Inicio</h1>} />
-        </Routes>
-      </MemoryRouter>
-    </TiendaProvider>,
-  )
-}
-
-function renderizarLoginConApi() {
   return render(
     <AuthProvider>
       <TiendaProvider>
@@ -43,9 +29,30 @@ const respuesta = (status, cuerpo) =>
     json: () => Promise.resolve(cuerpo),
   })
 
+function mockFetch() {
+  vi.stubGlobal('fetch', vi.fn((url, opts = {}) => {
+    const ruta = String(url)
+    if (ruta.endsWith('/auth/login')) {
+      const body = JSON.parse(opts.body || '{}')
+      if (body.username === 'admin' && body.password === 'Admin123!') {
+        return respuesta(200, { token: 't-admin', username: 'admin', nombre: 'Administrador', authorities: ['ROLE_ADMIN'] })
+      }
+      if (body.username === 'user' && body.password === 'User123!') {
+        return respuesta(200, { token: 't-user', username: 'user', nombre: 'Usuario', authorities: ['ROLE_USER'] })
+      }
+      return respuesta(401, { message: 'bad', status: 401 })
+    }
+    if (ruta.endsWith('/auth/me')) return respuesta(200, { username: 'user', nombre: 'Usuario', authorities: ['ROLE_USER'] })
+    if (ruta.includes('/api/productos')) return respuesta(200, [])
+    return respuesta(200, {})
+  }))
+}
+
 describe('InicioSesion', () => {
   beforeEach(() => {
     localStorage.clear()
+    sessionStorage.clear()
+    mockFetch()
   })
 
   it('muestra credenciales de prueba', () => {
@@ -101,14 +108,12 @@ describe('InicioSesion', () => {
       return respuesta(200, [])
     }))
 
-    const { container } = renderizarLoginConApi()
+    const { container } = renderizarLogin()
     await userEvent.type(container.querySelector('#username'), 'admin')
     await userEvent.type(container.querySelector('#password'), 'clave-erronea')
     await userEvent.click(screen.getByRole('button', { name: 'Ingresar' }))
 
-    await waitFor(() =>
-      expect(screen.getByText('Usuario o contraseña incorrectos.')).toBeInTheDocument(),
-    )
+    await waitFor(() => expect(screen.getByText('Usuario o contraseña incorrectos.')).toBeInTheDocument())
     expect(screen.queryByText(/sesión no es válida o ha expirado/i)).not.toBeInTheDocument()
   })
 })

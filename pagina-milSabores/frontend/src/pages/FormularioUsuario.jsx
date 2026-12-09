@@ -1,15 +1,16 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { REGIONES, emailOK, validarRun } from '../datos'
-import { useTienda } from '../useTienda'
+import { useAuth } from '../contextoAuth'
+import { mensajeErrorRegistro } from '../services/api'
 
 function FormularioUsuario({ admin = false }) {
-  const { usuarios, guardarUsuario } = useTienda()
+  const auth = useAuth()
   const [params] = useSearchParams()
   const navigate = useNavigate()
 
   const id = Number(params.get('id'))
-  const u = admin ? usuarios.find((x) => x.id === id) : null
+  const u = null
 
   const [form, setForm] = useState({
     run: u?.run || '',
@@ -22,16 +23,19 @@ function FormularioUsuario({ admin = false }) {
     region: u?.region || '',
     comuna: u?.comuna || '',
     direccion: u?.direccion || '',
+    username: u?.username || '',
   })
   const [msg, setMsg] = useState({ texto: '', ok: false })
+  const [enviando, setEnviando] = useState(false)
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
   const setRegion = (e) => setForm({ ...form, region: e.target.value, comuna: '' })
 
   const comunas = REGIONES.find((r) => r.n === form.region)?.c || []
 
-  const onSubmit = (e) => {
+  const onSubmit = async (e) => {
     e.preventDefault()
+    setMsg({ texto: '', ok: false })
 
     const data = {
       id: u?.id || Date.now(),
@@ -45,28 +49,41 @@ function FormularioUsuario({ admin = false }) {
       region: form.region,
       comuna: form.comuna,
       direccion: form.direccion.trim(),
+      username: (form.username || form.correo || '').trim(),
     }
 
-    if (!validarRun(data.run)) return setMsg({ texto: 'RUN inválido', ok: false })
+    if (!validarRun(data.run)) return setMsg({ texto: 'RUN invǭlido', ok: false })
     if (!data.nombre) return setMsg({ texto: 'El nombre es obligatorio', ok: false })
     if (!data.apellidos) return setMsg({ texto: 'Los apellidos son obligatorios', ok: false })
     if (!emailOK(data.correo)) return setMsg({ texto: 'Correo no permitido', ok: false })
     if (data.password.length < 4 || data.password.length > 10) {
-      return setMsg({ texto: 'Contraseña entre 4 y 10 caracteres', ok: false })
+      return setMsg({ texto: 'Contrase��a entre 4 y 10 caracteres', ok: false })
     }
-    if (!data.direccion) return setMsg({ texto: 'La dirección es obligatoria', ok: false })
+    if (!data.direccion) return setMsg({ texto: 'La direcci��n es obligatoria', ok: false })
     if (!admin) {
-      if (!data.region) return setMsg({ texto: 'Debe seleccionar una región', ok: false })
+      if (!data.region) return setMsg({ texto: 'Debe seleccionar una regi��n', ok: false })
       if (!data.comuna) return setMsg({ texto: 'Debe seleccionar una comuna', ok: false })
     }
 
-    guardarUsuario(data)
-
     if (admin) {
-      navigate('/admin/usuarios')
-    } else {
+      setMsg({ texto: 'La administraci��n de usuarios del backend no soporta crear/editar desde esta pantalla.', ok: false })
+      return
+    }
+
+    try {
+      setEnviando(true)
+      await auth.registrar({
+        username: data.correo,
+        password: data.password,
+        nombre: `${data.nombre} ${data.apellidos}`.trim(),
+      })
       setMsg({ texto: 'Registro exitoso', ok: true })
-      setForm({ run: '', nombre: '', apellidos: '', correo: '', password: '', fecha: '', rol: 'Cliente', region: '', comuna: '', direccion: '' })
+      setForm({ run: '', nombre: '', apellidos: '', correo: '', password: '', fecha: '', rol: 'Cliente', region: '', comuna: '', direccion: '', username: '' })
+      navigate('/')
+    } catch (error) {
+      setMsg({ texto: mensajeErrorRegistro(error), ok: false })
+    } finally {
+      setEnviando(false)
     }
   }
 
@@ -82,7 +99,7 @@ function FormularioUsuario({ admin = false }) {
         <input id="apellidos" maxLength={100} value={form.apellidos} onChange={set('apellidos')} />
         <label>Correo</label>
         <input id="correo" maxLength={100} value={form.correo} onChange={set('correo')} />
-        <label>Contraseña</label>
+        <label>Contrase��a</label>
         <input id="password" type="password" maxLength={10} value={form.password} onChange={set('password')} />
         <label>Fecha de nacimiento</label>
         <input id="fecha" type="date" value={form.fecha} onChange={set('fecha')} />
@@ -96,7 +113,7 @@ function FormularioUsuario({ admin = false }) {
             </select>
           </>
         )}
-        <label>Región</label>
+        <label>Regi��n</label>
         <select id="region" value={form.region} onChange={setRegion}>
           <option value="">Seleccione</option>
           {REGIONES.map((r) => (
@@ -110,9 +127,9 @@ function FormularioUsuario({ admin = false }) {
             <option key={c}>{c}</option>
           ))}
         </select>
-        <label>Dirección</label>
+        <label>Direcci��n</label>
         <input id="direccion" maxLength={300} value={form.direccion} onChange={set('direccion')} />
-        <button>Guardar</button>
+        <button disabled={enviando}>{enviando ? 'Guardando...' : 'Guardar'}</button>
         <p className={msg.ok ? 'msg ok' : 'msg'}>{msg.texto}</p>
       </form>
     </>

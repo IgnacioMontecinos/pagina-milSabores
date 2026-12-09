@@ -88,8 +88,8 @@ class AutenticacionAutorizacionTest {
         return """
                 {
                   "codigo": "%s",
-                  "nombre": "Producto de autenticación",
-                  "descripcion": "Prueba de autorización",
+                  "nombre": "Producto de autenticaciÃ³n",
+                  "descripcion": "Prueba de autorizaciÃ³n",
                   "precio": 12500,
                   "stock": 5,
                   "stockCritico": 2,
@@ -259,6 +259,14 @@ class AutenticacionAutorizacionTest {
                         .header("Access-Control-Request-Method", "GET"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
+
+        mockMvc.perform(options("/api/admin/ordenes/1/estado")
+                        .header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", "PATCH")
+                        .header("Access-Control-Request-Headers", "Authorization,Content-Type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
+                .andExpect(header().string("Access-Control-Allow-Methods", org.hamcrest.Matchers.containsString("PATCH")));
 
         mockMvc.perform(options("/api/productos")
                         .header("Origin", "http://ejemplo-malicioso.test")

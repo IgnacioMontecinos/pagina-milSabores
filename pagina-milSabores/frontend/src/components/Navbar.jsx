@@ -33,6 +33,8 @@ function Navbar({ esAdmin = false }) {
       {auth?.autenticado || sesion ? (
         <>
           {esAdministrador && <Link to="/admin">Administración</Link>}
+          {esAdministrador && <Link to="/admin/ordenes">Órdenes</Link>}
+          {!esAdministrador && <Link to="/mis-ordenes">Mis órdenes</Link>}
           <button onClick={salir}>Salir</button>
         </>
       ) : (
